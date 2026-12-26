@@ -1,0 +1,55 @@
+namespace bloodshot.melt
+
+priv const MELT_MSL: str = "
+inline float ax_h(int2 p) { uint h=uint(p.x)*374761393u+uint(p.y)*668265263u; h=(h^(h>>13u))*1274126177u; return float(h^(h>>16u))/4294967296.0f; }
+inline float ax_n(float2 p) { int2 i=int2(floor(p)); float2 f=smoothstep(0.f,1.f,p-floor(p));
+  return mix(mix(ax_h(i),ax_h(i+int2(1,0)),f.x),mix(ax_h(i+int2(0,1)),ax_h(i+int2(1,1)),f.x),f.y); }
+inline float ax_f(float2 p) { return ax_n(p)*.55f+ax_n(p*2.1f+float2(9,0))*.28f+ax_n(p*4.3f+float2(0,5))*.17f; }
+constant float3 AX_INK[5][6]={
+ {float3(.031,.016,.059),float3(.114,.043,.271),float3(.294,.122,.690),float3(.541,.361,.941),float3(.804,.706,1.),float3(.961,.933,1.)},
+ {float3(.027,.039,.071),float3(.043,.110,.302),float3(.102,.310,.753),float3(.227,.592,.918),float3(.682,.902,.949),float3(.918,.988,.973)},
+ {float3(.016,.071,.059),float3(.024,.208,.184),float3(.043,.498,.408),float3(.184,.812,.624),float3(.663,.969,.855),float3(.937,1.,.969)},
+ {float3(.071,.024,.063),float3(.275,.063,.165),float3(.769,.196,.122),float3(1.,.416,.169),float3(1.,.769,.541),float3(1.,.961,.902)},
+ {float3(.039,.004,.016),float3(.208,.008,.063),float3(.522,.024,.090),float3(.812,.063,.125),float3(.973,.263,.235),float3(1.,.671,.596)}};
+inline float3 ax_tone(float t, int k) { t=clamp(t,0.f,1.f)*5.f; int i=min(int(t),4); return mix(AX_INK[k][i],AX_INK[k][i+1],t-i); }
+kernel void ax_mark(device half4 *img [[buffer(0)]], constant BmCustomUni &u [[buffer(1)]], const device half4 *src [[buffer(2)]],
+                    texture2d<float,access::read> rays [[texture(10)]], uint2 p [[thread_position_in_grid]]) {
+  uint i=p.y*u.stride+p.x; bool miss=rays.read(p).r>=1e29f; img[i]=miss?half4(0,0,64,1):half4(src[i].rgb,1); }
+kernel void ax_melt(device uchar4 *img [[buffer(0)]], constant BmCustomUni &u [[buffer(1)]],
+                    texture2d<float> plate [[texture(1)]], uint2 p [[thread_position_in_grid]]) {
+  float cell=max(1.f,round(u.params[0]*u.scale)); int2 q=int2(floor(float2(p)/cell));
+  int ink=int(u.params[5]); float seed=u.params[6]; float2 uv=(float2(q)+.5f)*cell/float2(u.w,u.h); float asp=float(u.w)/u.h, t=u.time_s;
+  float x=uv.x*asp*u.params[7]+seed*3.7f, v=uv.y*u.params[7]+seed*1.9f, a=x*.62f+v*.95f, w=ax_f(float2(x*1.2f+1+t*.05f,v*1.4f))*.9f;
+  float s=ax_f(float2(a*1.2f+w*1.6f+t*.04f,(x-v)*.28f+w)), f=sin((x*.75f-v*1.15f+w*1.1f)*2.1f+1.2f+t*.22f)*.5f+.5f;
+  float k=f*.74f+s*.38f-.12f+.05f*sin((x-v*1.5f+w*2.6f)*26.f);
+  
+  float3 sky=ax_tone(k*u.params[3]*(1.f-u.params[8]*smoothstep(.95f,.05f,uv.x)*smoothstep(.25f,.95f,uv.y)),ink)+(ax_h(q)-.5f)*.055f, c=sky;
+  constexpr sampler sm(coord::normalized,address::clamp_to_edge,filter::nearest); float3 m=plate.sample(sm,uv).rgb;
+  if (!(m.b>48.f && m.r<1.f)) {
+    float edge=smoothstep(u.params[1],u.params[2],uv.x+(ax_f(float2(q)*.014f)-.5f)*.34f+.06f*(1.f-uv.y));
+    if (ax_h(q+int2(3,7))<edge) {
+      const float b4[16]={0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5};
+      float Y=dot(m,float3(.2126f,.7152f,.0722f))*u.params[4]; Y=Y*(1.f+Y/9.f)/(1.f+Y); float L=pow(clamp(Y,0.f,1.f),.5f), T=(b4[(q.y&3)*4+(q.x&3)]+.5f)/16.f;
+      L=mix(L,L*.55f+dot(sky,float3(.3f,.59f,.11f))*.6f,.22f); L*=1.f-.8f*u.params[8]*smoothstep(.76f,.36f,uv.x)*smoothstep(.55f,.86f,uv.y); c=ax_tone(clamp(floor(L*5.f+T),0.f,5.f)/5.f,ink); } }
+  c=mix(c,ax_tone(.96f,ink),u.params[9]); c=clamp(c,0.f,1.f); img[p.y*u.stride+p.x]=uchar4(uchar3(c.bgr*255.f+.5f),255); }"
+
+@derive(Copy)
+pub struct Melt {
+    pub cell: f32 = 1.0, pub gone: f32 = 0.16, pub solid: f32 = 0.44, pub glow: f32 = 0.80, pub gain: f32 = 1.0
+    pub ink: f32 = 0.0, pub seed: f32 = 0.0, pub zoom: f32 = 1.0, pub shade: f32 = 0.75, pub flash: f32 = 0.0
+}
+
+@derive(Copy)
+pub struct MeltId { priv mark: bloodshot.gpu.ShaderId, priv melt: bloodshot.gpu.ShaderId }
+
+pub fn add_melt(mut bank: bloodshot.gpu.ShaderTable) -> MeltId fails { bloodshot.Error } {
+    let mark = bank.add(bloodshot.gpu.CustomShaderSpec { id: 0u32, name: "archee mark", entry: "ax_mark", msl: MELT_MSL })?
+    let melt = bank.add(bloodshot.gpu.CustomShaderSpec { id: 0u32, name: "archee melt", entry: "ax_melt", msl: MELT_MSL })?
+    MeltId { mark, melt }
+}
+
+pub fn Melt.draw(m: Melt, id: MeltId, mut stage: bloodshot.Stage, time_s: f32) {
+    let p = bloodshot.gpu.CustomParams.zero()
+    stage.full_frame(id.mark.stamp(p), time_s)
+    stage.full_frame(id.melt.stamp(p.set(0, m.cell).set(1, m.gone).set(2, m.solid).set(3, m.glow).set(4, m.gain).set(5, m.ink).set(6, m.seed).set(7, m.zoom).set(8, m.shade).set(9, m.flash)), time_s)
+}

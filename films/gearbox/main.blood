@@ -1,0 +1,168 @@
+namespace bloodshot.gearbox
+
+priv const TIGHT: u8 = 220u8
+priv const HEAVY: u8 = 221u8
+priv const BEATS: f32 = 64.0
+
+priv struct Piece { mesh: bloodshot.MeshId, at: bloodshot.Transform3D, turns: i32, upper: bool, cast: bool, bearing: bool, shell: bool }
+
+priv struct Line { from: f32, to: f32, text: str, size: f32 = 58.0, face: u8 = 221u8, y: f32 = 440.0, dim: f32 = 1.0 }
+
+pub struct Rig { priv parts: Vec<Piece>, priv cuts: Vec<Shot>, priv lines: Vec<Line>, priv card: bloodshot.MeshId, priv melt: bloodshot.melt.MeltId }
+
+priv fn lines() -> Vec<Line> {
+    [
+        Line { from: 0.0, to: 2.0, text: "Our agent designed this." }
+        Line { from: 2.0, to: 6.0, text: "126 parts." }
+        Line { from: 6.0, to: 8.0, text: "Nothing collides." }
+        Line { from: 14.0, to: 16.0, text: "Every check passed." }
+        Line { from: 16.0, to: 18.0, text: "Now run it, on paper." }
+        Line { from: 38.5, to: 42.0, text: "Every bearing holds." }
+        Line { from: 42.0, to: 48.0, text: "And all of it is text." }
+        Line { from: 43.0, to: 48.0, text: "motor_power = 10.45 kW", size: 25.0, face: 220u8, y: 282.0, dim: 0.9 }
+        Line { from: 43.5, to: 48.0, text: "belt_ratio = 1.66", size: 25.0, face: 220u8, y: 318.0, dim: 0.9 }
+        Line { from: 44.0, to: 48.0, text: "input_speed = motor_speed / belt_ratio", size: 25.0, face: 220u8, y: 354.0, dim: 0.9 }
+        Line { from: 44.5, to: 48.0, text: "worm_pair = \"32310\"", size: 25.0, face: 220u8, y: 390.0, dim: 0.9 }
+        Line { from: 48.0, to: 52.0, text: "Yours to change." }
+        Line { from: 52.0, to: 56.0, text: "Take it apart." }
+        Line { from: 56.5, to: 64.0, text: "gearbox", size: 96.0, y: 326.0 }
+        Line { from: 57.5, to: 64.0, text: "Designed by Archee. Open source.", size: 22.0, face: 220u8, y: 456.0 }
+        Line { from: 58.5, to: 64.0, text: "github.com/Archee-Studio/gearbox", size: 14.0, face: 220u8, y: 490.0, dim: 0.75 }
+        Line { from: 60.0, to: 64.0, text: "Made with Bloodshot", size: 13.0, face: 220u8, y: 508.0, dim: 0.6 }
+    ]
+}
+
+priv fn whirl(at: bloodshot.Transform3D, turns: i32, t: f32) -> bloodshot.Transform3D {
+    if turns == 0 { return at }
+    let worm = t * 6.2831853
+    let angle = if turns == 1 { worm } else if turns == 2 { worm * 2.0 / 40.0 * 4.0 } else { -worm * 2.0 / 40.0 * 29.0 / 92.0 * 4.0 }
+    let axis = if turns == 1 { v(1.0, 0.0, 0.0) } else { v(0.0, 0.0, 1.0) }
+    let c = if turns == 1 { v(0.0, 0.25, 0.177) } else if turns == 2 { v(0.0, 0.0, 0.0) } else { v(0.315, 0.0, 0.0) }
+    let turn = bloodshot.Transform3D {}.rotated_about(axis, angle)
+    let about = bloodshot.Transform3D { x: turn.x, y: turn.y, z: turn.z, origin: c.sub(turn.vector(c)) }
+    bloodshot.Transform3D.compose(about, at)
+}
+
+priv fn mix3(a: bloodshot.V3, b: bloodshot.V3, u: f32) -> bloodshot.V3 { a.mul(1.0 - u).add(b.mul(u)) }
+
+priv fn stage_machine(r: Rig, s: Shot, beat: f32, until: f32, t: f32, mut scene: bloodshot.Scene3D) {
+    let x = ui.clamp01((beat - s.at) / (until - s.at))
+    let settle = 1.0 - std.f32.pow(1.0 - ui.clamp01((beat - s.at) / 0.9), 4.0)
+    let u = 0.62 * settle + 0.38 * x
+    let eye = mix3(s.eye, s.to, u)
+    let reach = eye.sub(s.aim)
+    let r3 = reach.length()
+    let k = r3 * 0.5
+    let side = v(reach.z, 0.0, -reach.x).unit()
+    let up = v(0.0, 1.0, 0.0)
+    let toward = v(reach.x, 0.0, reach.z).unit()
+    scene.begin(bloodshot.Camera3D { eye, target: s.aim, fov_y_deg: s.fov, focus_distance: r3 }, bloodshot.Trace3D {
+        spp: 24u32, bounces: 4u32, sample_key: .Some(7u64), denoise_passes: 2u32, environment: v(0.09, 0.09, 0.10), exposure: s.key
+    })
+    let lift = match s.lid { .Lifting => 0.34 * (1.0 - std.f32.pow(1.0 - x, 3.0)), _ => 0.0f32 }
+    let steel = bloodshot.Material3D { albedo: v(0.74, 0.74, 0.76), metallic: 1.0, roughness: 0.25 }
+    let iron = bloodshot.Material3D { albedo: v(0.19, 0.19, 0.20), metallic: 0.25, roughness: 0.52 }
+    let race = bloodshot.Material3D { albedo: v(0.90, 0.90, 0.92), metallic: 1.0, roughness: 0.16 }
+    for p in r.parts {
+        if (p.upper && s.lid is .Off) || (p.shell && s.bare) { continue }
+        let pose = whirl(p.at, p.turns, t * s.spin)
+        if p.upper { pose.origin = pose.origin.add(v(0.0, lift, 0.0)) }
+        scene.instance(p.mesh, pose, if p.cast { iron } else if p.bearing { race } else { steel })
+    }
+    let aim = s.aim
+    scene.area_light(r.card, aim.add(side.mul(-1.5 * k)).add(up.mul(2.1 * k)).add(toward.mul(1.1 * k)), aim, up, 1.5 * k, 1.5 * k, v(19.0, 19.0, 19.0))
+    scene.area_light(r.card, aim.add(side.mul(2.0 * k)).add(up.mul(0.9 * k)).add(toward.mul(-0.2 * k)), aim, up, 0.3 * k, 2.2 * k, v(38.0, 38.0, 38.0))
+    scene.area_light(r.card, aim.add(up.mul(1.7 * k)).add(toward.mul(-1.9 * k)), aim, up, 2.2 * k, 0.35 * k, v(30.0, 30.0, 30.0))
+}
+
+priv fn write(l: Line, i: u64, beat: f32, mut stage: bloodshot.Stage, mut view: ui.View<bloodshot.PreviewMsg>) {
+    if beat < l.from || beat >= l.to { return }
+    let u = 1.0 - std.f32.pow(1.0 - ui.clamp01((beat - l.from) / 0.5), 4.0)
+    let style = bloodshot.TypeStyle.new(l.size, l.face, ui.Color.srgb(250u8, 247u8, 255u8, 1.0)).tracking(if l.size < 20.0 { 0.0 } else { -0.035 })
+    stage.layer_begin(view, bloodshot.gpu.LayerTransform { ty: 16.0 * (1.0 - u), opacity: u * l.dim, blur_px: 14.0 * (1.0 - u) })
+    stage.type_line(mut view, "line$i", l.text, 48.0, l.y, style)
+    stage.layer_end(view)
+}
+
+priv fn big(text: str, note: str, punch: f32, mut stage: bloodshot.Stage, mut view: ui.View<bloodshot.PreviewMsg>) {
+    let ink = ui.Color.srgb(250u8, 247u8, 255u8, 1.0)
+    stage.layer_begin(view, bloodshot.gpu.LayerTransform { anchor_x: 48.0, anchor_y: 500.0, sx: 1.0 + 0.05 * punch, sy: 1.0 + 0.05 * punch })
+    stage.type_line(mut view, "note", note, 53.0, 292.0, bloodshot.TypeStyle.new(27.0, TIGHT, ink))
+    stage.type_line(mut view, "big", text, 42.0, 312.0, bloodshot.TypeStyle.new(168.0, HEAVY, ink).tracking(-0.055))
+    stage.layer_end(view)
+}
+
+impl bloodshot.Painter for Rig {
+    fn draw(r: Rig, sample: bloodshot.Sample, mut stage: bloodshot.Stage, mut view: ui.View<bloodshot.PreviewMsg>) {
+        let t = bloodshot.secs(sample.t_ns)
+        let beat = t / 0.4 + 0.0005
+        let now = 0u64
+        for i in 0..r.cuts.len() { if beat >= r.cuts[i].at { now = i } }
+        let s = r.cuts[now]
+        let until = if now + 1 < r.cuts.len() { r.cuts[now + 1].at } else { BEATS }
+        stage_machine(r, s, beat, until, t, mut stage.scene3d)
+        stage.set_cinema_grade(bloodshot.gpu.CinemaGrade.studio_neutral())
+        let hit = ui.clamp01(1.0 - (beat - s.at) / 0.35)
+        let quiet = beat >= 32.0 && beat < 48.0
+        let flash = if beat < 0.5 { 0.0 } else if quiet { 0.0 } else { 0.22 * hit * hit }
+        bloodshot.melt.Melt { ink: s.ink, seed: s.seed, zoom: s.zoom, glow: s.glow, flash }.draw(r.melt, mut stage, t)
+        view.stack("type", ui.Box { w: ui.Sizing.Fill, h: ui.Sizing.Fill }) { mut v =>
+            for i in 0..r.lines.len() { write(r.lines[i], i, beat, mut stage, mut v) }
+            if beat >= 8.0 && beat < 14.0 {
+                let n = std.num.min(166, ((beat - 8.0) / 6.0 * 166.0).to_i64() + 1)
+                big("$n", "checks passed", 0.0, mut stage, mut v)
+            }
+            if beat >= 18.0 && beat < 38.5 {
+                let u = ui.clamp01((beat - 18.0) / 18.0)
+                let n = std.num.max(1, (20000.0 * u * u * u).to_i64())
+                big(if n < 1000 { "$n" } else { "${n / 1000},${(n % 1000) / 100}${(n % 100) / 10}${n % 10}" }, "hours", if beat >= 36.0 { ui.clamp01(1.0 - (beat - 36.0) / 0.6) } else { 0.0 }, mut stage, mut v)
+            }
+        }
+    }
+}
+
+priv fn load(mut g: bloodshot.Geometry3D, path: str) -> Vec<Piece> needs { std.sys.Fs } fails { bloodshot.Error } {
+    let data = try { std.sys.Fs.read(path)? } catch { _ => fail bloodshot.err(bloodshot.ErrorKind.Io, "the model is missing: $path") }
+    let pieces: Vec<Piece> = []
+    for i in g.glb_scene(data.view_of())? {
+        let n = i.name
+        let still = n.contains("cover") || n.contains("gasket") || n.contains("cart") || n.contains("shim") || n.contains("lip") || n.contains("screw")
+        let group: i32 = if n.contains(".worm.") { 1 } else if n.contains(".mid.") { 2 } else if n.contains(".out.") { 3 } else { 0 }
+        let base = n.contains(".base")
+        let inner = n.contains("shaft") || n.contains(".brg") || n.contains(".nut") || n.contains(".ring") || n.contains(".key") || n.contains(".clip")
+        pieces.push(Piece { mesh: i.part.mesh, at: i.world, turns: if still { 0 } else { group }, upper: group == 0 && !base, cast: base || n.contains(".lid"), bearing: n.contains(".brg"), shell: n.contains(".worm.") && !inner })
+    }
+    pieces
+}
+
+priv fn film() -> bloodshot.Scene<Rig> needs { std.sys.Fs, bloodshot.TextHost } fails { bloodshot.Error } {
+    let g = bloodshot.Geometry3D {}
+    let parts = load(mut g, "target/files/gearbox/gearbox.glb")?
+    let card = g.add(bloodshot.Mesh3D.panel())
+    let shaders = bloodshot.gpu.ShaderTable {}
+    let melt = bloodshot.melt.add_melt(mut shaders)?
+    let cuts = shots()
+    let end = bloodshot.ms(25600)
+    let path = "target/files/gearbox/sound.wav"
+    bloodshot.write_wav_i16(path, soundtrack(cuts.view_of(), 64.0))?
+    let seq = bloodshot.Seq.new()
+    for i in 0..cuts.len() {
+        seq.seek((cuts[i].at.to_f64() * 0.4 * 1000000000.0).to_u64())
+        let _ = seq.beat("cut$i")
+    }
+    seq.seek(end)
+    bloodshot.Scene<Rig> {
+        title: "gearbox", duration_ns: end, rig: Rig { parts: move parts, cuts: move cuts, lines: lines(), card, melt }, geometry: move g, shaders: move shaders
+        fonts: [
+            bloodshot.FontSpec { slot: TIGHT, spec: "target/files/gearbox/inter-tight-500.ttf" }
+            bloodshot.FontSpec { slot: HEAVY, spec: "target/files/gearbox/inter-tight-650.ttf" }
+        ]
+        spec: bloodshot.CanvasSpec { shutter_samples: bloodshot.SubSamples(1u8), ..bloodshot.CanvasSpec.hd1080p60() }, tl: seq.compile_timeline()?, audio: [bloodshot.AudioClip.single(path)]
+    }
+}
+
+pub fn main() -> u8 {
+    provide { bloodshot.FilmHost } {
+        try { bloodshot.run_cli(film()?) } catch { e => { std.sys.Stdio.eprintln("gearbox: ${e.detail}"); 1u8 } }
+    }
+}

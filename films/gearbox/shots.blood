@@ -1,0 +1,71 @@
+namespace bloodshot.gearbox
+
+pub fn v(x: f32, y: f32, z: f32) -> bloodshot.V3 { bloodshot.v3(x, y, z) }
+
+@derive(Copy)
+pub enum Lid { Off, On, Lifting }
+
+@derive(Copy)
+pub struct Shot {
+    pub at: f32, pub eye: bloodshot.V3, pub to: bloodshot.V3, pub aim: bloodshot.V3, pub pan: bloodshot.V3 = bloodshot.V3 { x: 0.0, y: 0.0, z: 0.0 }
+    pub fov: f32 = 24.0, pub ink: f32 = 0.0, pub seed: f32 = 0.0, pub zoom: f32 = 1.0, pub lid: Lid = .Off, pub spin: f32 = 0.0
+    pub key: f32 = 1.0, pub glow: f32 = 0.80, pub bare: bool = false
+}
+
+pub const WORM: bloodshot.V3 = bloodshot.V3 { x: 0.02, y: 0.25, z: 0.177 }
+pub const BEARING: bloodshot.V3 = bloodshot.V3 { x: -0.178, y: 0.25, z: 0.177 }
+pub const WHEEL: bloodshot.V3 = bloodshot.V3 { x: 0.0, y: 0.10, z: 0.175 }
+pub const GEAR: bloodshot.V3 = bloodshot.V3 { x: 0.315, y: 0.14, z: 0.115 }
+pub const PINION: bloodshot.V3 = bloodshot.V3 { x: 0.07, y: 0.05, z: 0.068 }
+pub const WHOLE: bloodshot.V3 = bloodshot.V3 { x: 0.13, y: 0.04, z: 0.12 }
+
+priv fn off(p: bloodshot.V3, x: f32, y: f32, z: f32) -> bloodshot.V3 { v(p.x + x, p.y + y, p.z + z) }
+
+pub fn shots() -> Vec<Shot> {
+    let s: Vec<Shot> = []
+    s.push(Shot { at: 0.0, eye: off(WHOLE, -1.5, 0.45, 1.6), to: off(WHOLE, -1.25, 0.5, 1.5), aim: WHOLE, lid: .On, ink: 0.0, seed: 0.2, key: 3.4 })
+    s.push(Shot { at: 2.0, eye: off(WORM, -0.35, 0.22, 0.50), to: off(WORM, -0.18, 0.20, 0.46), aim: WORM, ink: 1.0, seed: 1.3 })
+    s.push(Shot { at: 3.0, eye: off(GEAR, 0.35, 0.42, 0.42), to: off(GEAR, 0.22, 0.38, 0.42), aim: off(GEAR, 0.02, 0.06, 0.0), ink: 3.0, seed: 2.1 })
+    s.push(Shot { at: 4.0, eye: off(BEARING, -0.32, 0.12, 0.34), to: off(BEARING, -0.26, 0.10, 0.34), aim: BEARING, ink: 2.0, seed: 3.4, bare: true })
+    s.push(Shot { at: 5.0, eye: off(PINION, 0.30, 0.42, -0.50), to: off(PINION, 0.18, 0.42, -0.50), aim: off(PINION, 0.10, 0.05, 0.03), ink: 1.0, seed: 4.2 })
+    s.push(Shot { at: 6.0, eye: off(WHOLE, -1.15, 0.75, 1.45), to: off(WHOLE, -0.75, 0.95, 1.5), aim: off(WHOLE, 0.0, 0.14, 0.0), lid: .Lifting, ink: 0.0, seed: 0.6, fov: 30.0, key: 3.4 })
+
+    s.push(Shot { at: 8.0, eye: off(WHEEL, -0.45, 0.42, 0.62), to: off(WHEEL, -0.36, 0.40, 0.60), aim: off(WHEEL, 0.02, 0.08, 0.0), ink: 3.0, seed: 5.0 })
+    s.push(Shot { at: 9.0, eye: off(GEAR, 0.10, 0.62, 0.05), to: off(GEAR, 0.0, 0.58, 0.05), aim: GEAR, ink: 1.0, seed: 6.1 })
+    s.push(Shot { at: 10.0, eye: off(WORM, 0.55, 0.10, 0.18), to: off(WORM, 0.50, 0.12, 0.20), aim: off(WORM, 0.05, 0.0, 0.0), ink: 2.0, seed: 7.3 })
+    s.push(Shot { at: 11.0, eye: off(BEARING, -0.10, 0.34, 0.24), to: off(BEARING, -0.06, 0.32, 0.24), aim: BEARING, ink: 0.0, seed: 8.2, bare: true })
+    s.push(Shot { at: 12.0, eye: off(PINION, -0.20, 0.50, -0.30), to: off(PINION, -0.12, 0.46, -0.30), aim: off(PINION, 0.08, 0.0, 0.03), ink: 3.0, seed: 9.0 })
+    s.push(Shot { at: 13.0, eye: off(WHEEL, 0.30, 0.36, 0.55), to: off(WHEEL, 0.22, 0.34, 0.52), aim: off(WHEEL, 0.0, 0.10, 0.0), ink: 2.0, seed: 10.4 })
+    s.push(Shot { at: 14.0, eye: off(WHOLE, 0.9, 0.75, 1.55), to: off(WHOLE, 0.7, 0.8, 1.5), aim: WHOLE, ink: 0.0, seed: 0.9, fov: 26.0, key: 2.1 })
+
+    let spin: f32 = 2.6
+    s.push(Shot { at: 16.0, eye: off(WHOLE, -0.62, 0.62, 0.85), to: off(WHOLE, -0.50, 0.55, 0.80), aim: off(WHOLE, -0.06, 0.08, 0.02), ink: 0.0, seed: 1.1, spin, fov: 28.0, key: 2.1 })
+    s.push(Shot { at: 18.0, eye: off(WORM, -0.10, 0.10, 0.34), to: off(WORM, 0.04, 0.09, 0.32), aim: off(WORM, 0.0, -0.03, 0.0), ink: 3.0, seed: 2.7, spin })
+    s.push(Shot { at: 20.0, eye: off(GEAR, 0.42, 0.24, 0.34), to: off(GEAR, 0.30, 0.22, 0.36), aim: off(GEAR, 0.0, 0.04, 0.0), ink: 1.0, seed: 3.9, spin })
+    s.push(Shot { at: 22.0, eye: off(PINION, 0.10, 0.44, -0.36), to: off(PINION, 0.16, 0.36, -0.34), aim: off(PINION, 0.06, 0.02, 0.02), ink: 2.0, seed: 4.8, spin })
+    s.push(Shot { at: 24.0, eye: off(BEARING, -0.36, 0.16, 0.20), to: off(BEARING, -0.28, 0.12, 0.22), aim: BEARING, ink: 0.0, seed: 5.5, spin, bare: true })
+    s.push(Shot { at: 25.0, eye: off(WHEEL, -0.20, 0.42, 0.34), to: off(WHEEL, -0.14, 0.38, 0.34), aim: off(WHEEL, 0.0, 0.10, 0.0), ink: 3.0, seed: 6.6, spin })
+    s.push(Shot { at: 26.0, eye: off(GEAR, -0.05, 0.50, 0.42), to: off(GEAR, 0.0, 0.46, 0.42), aim: off(GEAR, 0.0, 0.05, 0.0), ink: 1.0, seed: 7.9, spin })
+    s.push(Shot { at: 27.0, eye: off(WORM, 0.30, 0.22, 0.26), to: off(WORM, 0.24, 0.18, 0.26), aim: WORM, ink: 2.0, seed: 8.8, spin })
+    s.push(Shot { at: 28.0, eye: off(WHOLE, 0.05, 1.7, 0.35), to: off(WHOLE, 0.05, 1.5, 0.30), aim: WHOLE, ink: 0.0, seed: 9.6, spin, fov: 26.0, key: 2.1 })
+    s.push(Shot { at: 29.0, eye: off(PINION, 0.30, 0.20, -0.42), to: off(PINION, 0.24, 0.20, -0.40), aim: off(PINION, 0.10, 0.04, 0.0), ink: 3.0, seed: 10.1, spin })
+    s.push(Shot { at: 30.0, eye: off(WHEEL, 0.02, 0.20, 0.60), to: off(WHEEL, 0.02, 0.18, 0.52), aim: off(WHEEL, 0.0, 0.08, 0.0), ink: 1.0, seed: 11.0, spin })
+    s.push(Shot { at: 31.0, eye: off(BEARING, 0.02, 0.24, 0.30), to: off(BEARING, 0.0, 0.20, 0.28), aim: BEARING, ink: 2.0, seed: 12.0, spin, bare: true })
+    for i in 0..8 {
+        let k = i.to_f32()
+        let a = 2.2 + k * 0.9
+        let near = 0.46 - 0.032 * k
+        s.push(Shot { at: 32.0 + 0.5 * k, eye: off(BEARING, near * std.f32.cos(a) - 0.10, 0.12 + 0.02 * k, near), to: off(BEARING, near * std.f32.cos(a) - 0.09, 0.12 + 0.02 * k, near * 0.96), aim: BEARING, ink: (i / 2 % 2).to_f32(), seed: 13.0 + 0.15 * k, spin, bare: true })
+    }
+
+    s.push(Shot { at: 36.0, eye: off(BEARING, -0.26, 0.10, 0.27), to: off(BEARING, -0.20, 0.08, 0.22), aim: BEARING, ink: 0.0, seed: 2.2, zoom: 0.6, glow: 0.42, bare: true })
+    s.push(Shot { at: 42.0, eye: off(WHOLE, -1.0, 0.7, 1.25), to: off(WHOLE, -0.94, 0.68, 1.2), aim: off(WHOLE, -0.19, 0.0, -0.15), ink: 0.0, seed: 4.4, zoom: 0.6, glow: 0.38, fov: 26.0, key: 2.1 })
+
+    s.push(Shot { at: 48.0, eye: off(BEARING, -0.34, 0.14, 0.32), to: off(BEARING, -0.26, 0.12, 0.30), aim: off(BEARING, -0.02, 0.0, 0.0), ink: 0.0, seed: 1.0, spin, bare: true })
+    s.push(Shot { at: 49.0, eye: off(GEAR, 0.40, 0.34, 0.42), to: off(GEAR, 0.30, 0.30, 0.40), aim: off(GEAR, 0.0, 0.05, 0.0), ink: 1.0, seed: 2.0, spin })
+    s.push(Shot { at: 50.0, eye: off(WHEEL, -0.30, 0.40, 0.44), to: off(WHEEL, -0.22, 0.36, 0.42), aim: off(WHEEL, 0.0, 0.10, 0.0), ink: 2.0, seed: 3.0, spin })
+    s.push(Shot { at: 51.0, eye: off(WORM, 0.24, 0.16, 0.34), to: off(WORM, 0.14, 0.14, 0.32), aim: WORM, ink: 3.0, seed: 4.0, spin })
+    s.push(Shot { at: 52.0, eye: off(WHOLE, -0.8, 0.85, 1.2), to: off(WHOLE, -0.62, 0.75, 1.12), aim: off(WHOLE, 0.0, 0.03, 0.0), ink: 0.0, seed: 5.0, spin, fov: 28.0, key: 2.1 })
+    s.push(Shot { at: 56.0, eye: off(WHOLE, -1.55, 0.62, 1.75), to: off(WHOLE, -1.35, 0.55, 1.65), aim: off(WHOLE, -0.30, 0.02, 0.0), ink: 0.0, seed: 0.2, lid: .On, key: 3.4 })
+    s
+}
