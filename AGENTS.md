@@ -42,4 +42,4 @@ We build the agents that build the machines that build the world, so that more p
 
 ## Check
 
-`just check` looks at the layout, the links and the text. It does not draw anything, so look at the sheet too.
+`just check` looks at the layout, the links and the text. It does not draw anything, so look at the sheet too. GitHub runs it after the merge, and before that only for a pull request from a fork, once one of us starts it.
