@@ -1,0 +1,17 @@
+allowed_root = [
+  ".gitattributes",
+  ".github",
+  ".gitignore",
+  "AGENTS.md",
+  "CLAUDE.md",
+  "LICENSE",
+  "NOTICE",
+  "README.md",
+  "VERSION",
+  "films",
+  "guide",
+  "justfile",
+  "texture",
+]
+forbid_comments_ext = [".blood"]
+forbid_non_english_ext = [".blood"]

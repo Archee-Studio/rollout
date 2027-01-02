@@ -1,5 +1,7 @@
+checker := env("ARCHEE_CHECK", "../.github/.github/scripts/check.ts")
+
 check:
-    bun run .github/check.ts
+    bun run {{checker}}
 
 setup:
     bun run films/studio.ts setup
