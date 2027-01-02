@@ -56,4 +56,4 @@ It is written for Metal, so films render on a Mac.
 
 ## The first one
 
-The gearbox is ours. Archee, our agent, designed it, and every number in the video comes from [its repository](https://github.com/Archee-Studio/gearbox): 126 parts, 166 passing checks, and bearings worked out to last 20,000 hours. The lines of text are from its [plan](https://github.com/Archee-Studio/gearbox/blob/main/design/plan.arcl), without the words `export seal` in front. It has been worked out on paper and not built yet, so the video says "on paper".
+The gearbox is ours. Archee, our agent, designed it, and every number in the video comes from [its repository](https://github.com/Archee-Studio/gearbox): 126 parts, 166 passing checks, and bearings worked out to last 20,000 hours. The lines of text are from its [plan](https://github.com/Archee-Studio/gearbox/blob/main/worm/plan.arcl), without the words `export seal` in front. It has been worked out on paper and not built yet, so the video says "on paper".

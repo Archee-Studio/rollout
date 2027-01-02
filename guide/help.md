@@ -4,7 +4,7 @@
 
 | Repository | The most useful thing to send |
 | --- | --- |
-| [vellum](https://github.com/Archee-Studio/vellum) | a drawing that opens wrong, that you are allowed to share |
+| [cadaver](https://github.com/Archee-Studio/cadaver) | a drawing that opens wrong, that you are allowed to share |
 | [linesman](https://github.com/Archee-Studio/linesman) | a bad drawing that scores well |
 | [gearbox](https://github.com/Archee-Studio/gearbox) | a sum that is wrong |
 | [archee-studio](https://github.com/Archee-Studio/archee-studio) | what you asked for, and what you got |
